@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Gym-Manager - Geraete</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+    <h1>Geraete</h1>
+    <div id="message"></div>
+    <table>
+        <thead><tr><th>Geraet</th><th>Raum</th><th>Status</th><th>Offene Schaeden</th><th>Schaden melden</th></tr></thead>
+        <tbody id="equipment"></tbody>
+    </table>
+    <h2>Offene Schadensmeldungen</h2>
+    <table>
+        <thead><tr><th>Geraet</th><th>Beschreibung</th><th>Gemeldet</th><th></th></tr></thead>
+        <tbody id="defects"></tbody>
+    </table>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+
+async function load() {
+    const list = await api("/equipment");
+    const body = document.getElementById("equipment");
+    body.innerHTML = "";
+    for (const e of list) {
+        const status = e.status === "AVAILABLE" ? `<span class="ok">verfuegbar</span>` : `<span class="full">ausser Betrieb</span>`;
+        body.innerHTML += `<tr><td>${e.name}</td><td>${e.roomName || "-"}</td><td>${status}</td><td>${e.openDefects}</td>
+            <td><input id="desc${e.id}" placeholder="Beschreibung"><button onclick="report(${e.id})">Melden</button></td></tr>`;
+    }
+    const defects = await api("/equipment/defects");
+    const dBody = document.getElementById("defects");
+    dBody.innerHTML = "";
+    for (const d of defects) {
+        dBody.innerHTML += `<tr><td>${d.equipmentName}</td><td>${d.description}</td><td>${formatDateTime(d.reportedAt)}</td>
+            <td><button onclick="resolve(${d.id})">Erledigt</button></td></tr>`;
+    }
+    if (defects.length === 0) dBody.innerHTML = "<tr><td colspan=4>Keine offenen Schaeden</td></tr>";
+}
+
+async function report(id) {
+    const description = document.getElementById("desc" + id).value;
+    try {
+        await api(`/equipment/${id}/defects`, "POST", { description: description });
+        showMessage("Schaden gemeldet", false);
+        load();
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+async function resolve(id) {
+    try {
+        await api(`/equipment/defects/${id}/resolve`, "PUT");
+        showMessage("Schaden als erledigt markiert", false);
+        load();
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+load();
+</script>
+</body>
+</html>

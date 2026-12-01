@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Gym-Manager - Kurs suchen &amp; buchen</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+    <h1>Kurs suchen &amp; buchen</h1>
+    <div id="message"></div>
+    <div class="box">
+        Titel: <input id="title" placeholder="z.B. yoga">
+        Level: <select id="level">
+            <option value="">alle</option>
+            <option>BEGINNER</option><option>INTERMEDIATE</option><option>ADVANCED</option>
+        </select>
+        Kategorie: <select id="category"><option value="">alle</option></select>
+        Trainer: <select id="trainer"><option value="">alle</option></select>
+        <button onclick="search()">Suchen</button>
+    </div>
+    <table>
+        <thead><tr><th>Kurs</th><th>Level</th><th>Kategorie</th><th>Trainer</th><th>Max.</th><th></th></tr></thead>
+        <tbody id="courses"></tbody>
+    </table>
+    <div class="box" id="sessionBox" style="display:none">
+        <h2 id="sessionTitle"></h2>
+        Mitglied: <select id="member"></select>
+        <table>
+            <thead><tr><th>Termin</th><th>Raum</th><th>Gebucht</th><th>Frei</th><th></th></tr></thead>
+            <tbody id="sessions"></tbody>
+        </table>
+    </div>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+
+let selectedCourse = null;
+
+async function init() {
+    const categories = await api("/courses/categories");
+    for (const c of categories) document.getElementById("category").innerHTML += `<option value="${c.id}">${c.name}</option>`;
+    const trainers = await api("/courses/trainers");
+    for (const t of trainers) document.getElementById("trainer").innerHTML += `<option value="${t.id}">${t.firstName} ${t.lastName}</option>`;
+    await loadMemberSelect("member");
+    search();
+}
+
+async function search() {
+    const params = new URLSearchParams();
+    const title = document.getElementById("title").value;
+    const level = document.getElementById("level").value;
+    const category = document.getElementById("category").value;
+    const trainer = document.getElementById("trainer").value;
+    if (title) params.append("title", title);
+    if (level) params.append("level", level);
+    if (category) params.append("categoryId", category);
+    if (trainer) params.append("trainerId", trainer);
+    const courses = await api("/courses?" + params.toString());
+    const body = document.getElementById("courses");
+    body.innerHTML = "";
+    for (const c of courses) {
+        body.innerHTML += `<tr><td>${c.title}</td><td>${c.level}</td><td>${c.category}</td><td>${c.trainerName}</td>
+            <td>${c.maxParticipants}</td><td><button onclick="showSessions(${c.id}, \x27${c.title}\x27)">Termine</button></td></tr>`;
+    }
+    if (courses.length === 0) body.innerHTML = "<tr><td colspan=6>Keine Kurse gefunden</td></tr>";
+}
+
+async function showSessions(courseId, title) {
+    selectedCourse = courseId;
+    document.getElementById("sessionBox").style.display = "block";
+    document.getElementById("sessionTitle").textContent = "Termine: " + title;
+    const spots = await api("/sessions/spots?courseId=" + courseId);
+    const body = document.getElementById("sessions");
+    body.innerHTML = "";
+    for (const s of spots) {
+        const free = s.freeSpots > 0 ? `<span class="ok">${s.freeSpots}</span>` : `<span class="full">voll</span>`;
+        const label = s.freeSpots > 0 ? "Buchen" : "Warteliste";
+        body.innerHTML += `<tr><td>${formatDateTime(s.startTime)}</td><td>${s.roomName}</td><td>${s.booked} / ${s.maxParticipants}</td>
+            <td>${free}</td><td><button onclick="book(${s.sessionId})">${label}</button></td></tr>`;
+    }
+    if (spots.length === 0) body.innerHTML = "<tr><td colspan=5>Keine kommenden Termine</td></tr>";
+}
+
+async function book(sessionId) {
+    const memberId = document.getElementById("member").value;
+    if (!memberId) { showMessage("Bitte zuerst ein Mitglied waehlen", true); return; }
+    try {
+        const b = await api("/bookings", "POST", { memberId: Number(memberId), sessionId: sessionId });
+        if (b.status === "WAITLIST") showMessage(b.memberName + " steht jetzt auf der Warteliste", false);
+        else showMessage(b.memberName + " wurde fuer " + b.courseTitle + " gebucht", false);
+        showSessions(selectedCourse, b.courseTitle);
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+init();
+</script>
+</body>
+</html>

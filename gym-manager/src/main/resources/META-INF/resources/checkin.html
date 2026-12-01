@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Gym-Manager - Empfang</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+    <h1>Empfang</h1>
+    <div id="message"></div>
+    <div class="box">
+        Mitglied: <select id="member"></select>
+        <button onclick="checkIn()">Einchecken</button>
+    </div>
+    <h2>Gerade im Studio</h2>
+    <table>
+        <thead><tr><th>Mitglied</th><th>Eingecheckt um</th><th></th></tr></thead>
+        <tbody id="open"></tbody>
+    </table>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+
+async function loadOpen() {
+    const list = await api("/checkins/open");
+    const body = document.getElementById("open");
+    body.innerHTML = "";
+    for (const c of list) {
+        body.innerHTML += `<tr><td>${c.memberName}</td><td>${formatDateTime(c.checkInTime)}</td>
+            <td><button onclick="checkOut(${c.id})">Auschecken</button></td></tr>`;
+    }
+    if (list.length === 0) body.innerHTML = "<tr><td colspan=3>Niemand eingecheckt</td></tr>";
+}
+
+async function checkIn() {
+    const memberId = document.getElementById("member").value;
+    if (!memberId) { showMessage("Bitte Mitglied waehlen", true); return; }
+    try {
+        const c = await api("/checkins", "POST", { memberId: Number(memberId) });
+        showMessage(c.memberName + " eingecheckt", false);
+        loadOpen();
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+async function checkOut(id) {
+    try {
+        const c = await api(`/checkins/${id}/checkout`, "PUT");
+        showMessage(c.memberName + " ausgecheckt", false);
+        loadOpen();
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+loadMemberSelect("member");
+loadOpen();
+</script>
+</body>
+</html>

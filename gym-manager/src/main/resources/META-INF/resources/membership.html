@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Gym-Manager - Mitgliedschaften</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+    <h1>Mitgliedschaften</h1>
+    <div id="message"></div>
+    <div class="box">
+        <h2>Bald ablaufend</h2>
+        In den naechsten <input id="days" type="number" value="30" style="width:60px"> Tagen,
+        Typ: <select id="type"><option value="">alle</option><option>BASIC</option><option>PREMIUM</option><option>STUDENT</option></select>
+        <button onclick="loadExpiring()">Anzeigen</button>
+        <table>
+            <thead><tr><th>Mitglied</th><th>Typ</th><th>Gueltig bis</th><th>Beitrag/Monat</th><th>Verlaengern</th></tr></thead>
+            <tbody id="expiring"></tbody>
+        </table>
+    </div>
+    <div class="box">
+        <h2>Neue Mitgliedschaft</h2>
+        Mitglied: <select id="member"></select>
+        Typ: <select id="newType" onchange="toggleSchool()"><option>BASIC</option><option>PREMIUM</option><option>STUDENT</option></select>
+        Monate: <input id="months" type="number" value="12" style="width:60px">
+        <span id="schoolField" style="display:none">Schule: <input id="school"></span>
+        <button onclick="createMembership()">Anlegen</button>
+    </div>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+
+async function loadExpiring() {
+    const days = document.getElementById("days").value;
+    const type = document.getElementById("type").value;
+    let url = "/memberships/expiring?days=" + days;
+    if (type) url += "&type=" + type;
+    const list = await api(url);
+    const body = document.getElementById("expiring");
+    body.innerHTML = "";
+    for (const m of list) {
+        body.innerHTML += `<tr><td>${m.memberName}</td><td>${m.type}</td><td>${formatDate(m.endDate)}</td><td>${m.monthlyFee} EUR</td>
+            <td><select id="renew${m.id}"><option>1</option><option>3</option><option>6</option><option selected>12</option></select>
+            Monate <button onclick="renew(${m.id})">Verlaengern</button></td></tr>`;
+    }
+    if (list.length === 0) body.innerHTML = "<tr><td colspan=5>Keine ablaufenden Mitgliedschaften</td></tr>";
+}
+
+async function renew(id) {
+    const months = Number(document.getElementById("renew" + id).value);
+    try {
+        const m = await api(`/memberships/${id}/renew`, "PUT", { months: months });
+        showMessage(`Mitgliedschaft von ${m.memberName} verlaengert bis ${formatDate(m.endDate)}`, false);
+        loadExpiring();
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+function toggleSchool() {
+    document.getElementById("schoolField").style.display =
+        document.getElementById("newType").value === "STUDENT" ? "inline" : "none";
+}
+
+async function createMembership() {
+    const body = {
+        memberId: Number(document.getElementById("member").value),
+        type: document.getElementById("newType").value,
+        months: Number(document.getElementById("months").value),
+        schoolName: document.getElementById("school").value
+    };
+    try {
+        const m = await api("/memberships", "POST", body);
+        showMessage(`${m.type} Mitgliedschaft fuer ${m.memberName} angelegt`, false);
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+loadMemberSelect("member");
+loadExpiring();
+</script>
+</body>
+</html>

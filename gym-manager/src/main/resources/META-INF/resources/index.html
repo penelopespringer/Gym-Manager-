@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Gym-Manager - Meine Buchungen</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+    <h1>Meine Buchungen</h1>
+    <div id="message"></div>
+    <div class="box">
+        Mitglied: <select id="member" onchange="load()"></select>
+    </div>
+    <table>
+        <thead><tr><th>Kurs</th><th>Termin</th><th>Gebucht am</th><th>Status</th><th></th></tr></thead>
+        <tbody id="bookings"></tbody>
+    </table>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+
+async function load() {
+    const memberId = document.getElementById("member").value;
+    const body = document.getElementById("bookings");
+    body.innerHTML = "";
+    if (!memberId) return;
+    const bookings = await api("/members/" + memberId + "/bookings");
+    for (const b of bookings) {
+        let action = "";
+        if ((b.status === "BOOKED" || b.status === "WAITLIST") && new Date(b.sessionStart) > new Date()) {
+            action = `<button onclick="cancelBooking(${b.memberId}, ${b.sessionId})">Stornieren</button>`;
+        }
+        body.innerHTML += `<tr><td>${b.courseTitle}</td><td>${formatDateTime(b.sessionStart)}</td>
+            <td>${formatDateTime(b.bookedAt)}</td><td>${b.status}</td><td>${action}</td></tr>`;
+    }
+    if (bookings.length === 0) body.innerHTML = "<tr><td colspan=5>Keine Buchungen</td></tr>";
+}
+
+async function cancelBooking(memberId, sessionId) {
+    if (!confirm("Buchung wirklich stornieren?")) return;
+    try {
+        await api(`/bookings/${memberId}/${sessionId}/cancel`, "PUT");
+        showMessage("Buchung storniert", false);
+        load();
+    } catch (e) {
+        showMessage(e.message, true);
+    }
+}
+
+loadMemberSelect("member");
+</script>
+</body>
+</html>

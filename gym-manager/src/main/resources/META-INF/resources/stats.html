@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Gym-Manager - Statistik</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main>
+    <h1>Statistik</h1>
+    <div id="message"></div>
+    <div class="box">
+        <h2>Aktivste Mitglieder</h2>
+        mind. <input id="min" type="number" value="3" style="width:60px"> Check-ins
+        <button onclick="loadActive()">Anzeigen</button>
+        <table>
+            <thead><tr><th>Mitglied</th><th>Check-ins</th></tr></thead>
+            <tbody id="active"></tbody>
+        </table>
+    </div>
+    <div class="box">
+        <h2>Trainer-Auslastung</h2>
+        <table>
+            <thead><tr><th>Trainer</th><th>Sessions</th><th>Teilnehmer</th></tr></thead>
+            <tbody id="trainers"></tbody>
+        </table>
+    </div>
+    <div class="box">
+        <h2>Umsatz pro Monat</h2>
+        <table>
+            <thead><tr><th>Monat</th><th>Zahlungen</th><th>Umsatz</th></tr></thead>
+            <tbody id="revenue"></tbody>
+        </table>
+    </div>
+</main>
+<script src="app.js"></script>
+<script>
+nav();
+
+async function loadActive() {
+    const min = document.getElementById("min").value;
+    const list = await api("/statistics/active-members?min=" + min);
+    const body = document.getElementById("active");
+    body.innerHTML = "";
+    for (const a of list) body.innerHTML += `<tr><td>${a.firstName} ${a.lastName}</td><td>${a.checkInCount}</td></tr>`;
+}
+
+async function loadTrainers() {
+    const list = await api("/statistics/trainer-utilization");
+    const body = document.getElementById("trainers");
+    for (const t of list) body.innerHTML += `<tr><td>${t.firstName} ${t.lastName}</td><td>${t.sessionCount}</td><td>${t.participantCount}</td></tr>`;
+}
+
+async function loadRevenue() {
+    const list = await api("/statistics/revenue");
+    const body = document.getElementById("revenue");
+    for (const r of list) body.innerHTML += `<tr><td>${r.month}</td><td>${r.paymentCount}</td><td>${r.total} EUR</td></tr>`;
+}
+
+loadActive();
+loadTrainers();
+loadRevenue();
+</script>
+</body>
+</html>
